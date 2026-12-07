@@ -469,6 +469,15 @@ ismapped(pagetable_t pagetable, uint64 va)
 }
 
 // TODO: Print the page table.
+//
+// 解题思路：
+//   1. 页表是 Sv39 三级树（根 level0 -> 中间 level1 -> 叶子 level2），
+//      每个页表页有 512 个 PTE，pagetable[i] 的 i 就是该级 VPN 索引。
+//   2. 只处理有效项：若 (pte & PTE_V) == 0 直接 continue。
+//   3. 缩进：层越深 ".." 越多；level 级需要打印 (level+1) 组 ".."，组间用空格分隔。
+//   4. 打印内容：本级索引 i、PTE 原值、PTE2PA(pte) 得到的物理地址。
+//   5. 递归条件：level < 2 且 R/W/X 全为 0，说明该 PTE 指向下一级页表页，
+//      用 PTE2PA(pte) 得到下一级页表基址继续递归；否则是叶子（代码/数据页），停止递归。
 static void
 vmprint_walk(pagetable_t pagetable,int level)
 {
@@ -478,19 +487,17 @@ vmprint_walk(pagetable_t pagetable,int level)
     // Skip invalid page table entries.
     if((pte & PTE_V) == 0)
       continue;
-    // TODO:
-    // Print indentation according to the current level.
+    for(int j = 0; j <= level; j++){
+      printf("..");
+      if(j < level)
+        printf(" ");
+    }
 
-    // TODO:
-    // Print the PTE index, PTE value and physical address.
+    printf("%d: Pte 0x%lx PA 0x%lx\n", i, pte, PTE2PA(pte));
 
-    // TODO:
-    // Determine whether this PTE points to a lower-level
-    // page table or represents a leaf mapping.
-
-    // TODO:
-    // If this PTE points to a lower-level page table,
-    // recursively print that page table.
+    if(level < 2 && (pte & (PTE_R|PTE_W|PTE_X)) == 0){
+      vmprint_walk((pagetable_t)PTE2PA(pte), level + 1);
+    }
   }
 }
 
@@ -498,6 +505,6 @@ void
 vmprint(pagetable_t pagetable)
 {
   printf("===OUC===c1: Print Page table ===\n");
-  printf("\nTODO: <vm.c> Printing the Page table %p\n", pagetable);
+  printf("\nPrinting the Page table %p\n", pagetable);
   vmprint_walk(pagetable, 0);
 }
