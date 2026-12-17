@@ -1,6 +1,9 @@
 #include "kernel/types.h"
 #include "kernel/stat.h"
 #include "user/user.h"
+#include "kernel/riscv.h"
+#include "kernel/memlayout.h"
+#include "kernel/usyscall.h"
 
 int
 main(void)
@@ -16,6 +19,19 @@ main(void)
     exit(1);
   }
 
+  // A child gets its own PID page. A user store must fault.
+  int child = fork();
+  if(child == 0){
+    if(ugetpid() != getpid() || ugetpid() == pid1)
+      exit(1);
+    ((volatile struct usyscall *)USYSCALL)->pid = 0;
+    exit(2);
+  }
+  int status;
+  if(child < 0 || wait(&status) != child || status != -1 || ugetpid() != pid1){
+    printf("USYSCALL TEST FAILED: fork or write protection\n");
+    exit(1);
+  }
   printf("USYSCALL TEST PASSED\n");
   exit(0);
 }
