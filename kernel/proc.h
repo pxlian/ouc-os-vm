@@ -105,6 +105,8 @@ struct proc {
   struct inode *cwd;           // Current directory
   char name[16];               // Process name (debugging)
 
+  struct usyscall *usyscall;   // Read-only user-visible process information
+
   // TODO: add a field to support ugetpid()
   // it can save pid in kernel space, and then copy it to user space when ugetpid() is called.
 };

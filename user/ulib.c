@@ -164,6 +164,5 @@ int
 ugetpid(void)
 {
   //TODO:return the pid of the current process using the USYSCALL page
-  
-  return 0;
+  return ((struct usyscall *)USYSCALL)->pid;
 }

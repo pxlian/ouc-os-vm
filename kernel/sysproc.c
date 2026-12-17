@@ -113,6 +113,22 @@ sys_vmprint(void)
 uint64
 sys_vmlookup(void)
 {
-    //struct proc *p = myproc(); 
-    return 0;
+  uint64 va;
+  pte_t *pte;
+
+  argaddr(0, &va);
+  if(va >= MAXVA || (pte = walk(myproc()->pagetable, va, 0)) == 0 ||
+     (*pte & PTE_V) == 0 || (*pte & (PTE_R | PTE_W | PTE_X)) == 0){
+    printf("VA %p: not mapped\n", (void *)va);
+    return -1;
+  }
+
+  uint64 pa = PTE2PA(*pte);
+  uint64 offset = va - PGROUNDDOWN(va);
+  printf("VA       : %p\n", (void *)va);
+  printf("PTE      : %p\n", (void *)*pte);
+  printf("PA page  : %p\n", (void *)pa);
+  printf("offset   : %p\n", (void *)offset);
+  printf("PA       : %p\n", (void *)(pa + offset));
+  return 0;
 }
