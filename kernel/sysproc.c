@@ -47,6 +47,10 @@ sys_sbrk(void)
   argint(1, &t);
   addr = myproc()->sz;
 
+  // Keep the heap below the three reserved pages.
+  if(n > 0 && addr + n > USYSCALL)
+    return -1;
+
   if(t == SBRK_EAGER || n < 0) {
     if(growproc(n) < 0) {
       return -1;
@@ -130,7 +134,7 @@ sys_vmlookup(void)
     struct proc *p = myproc();
     pagetable_t pagetable = p->pagetable;
 
-    pte_t *pte = walk(pagetable, va, 0);
+    pte_t *pte = va < MAXVA ? walk(pagetable, va, 0) : 0;
 
     if(pte == 0 || (*pte & PTE_V) == 0){
         printf("VA 0x%lx: not mapped\n", va);
@@ -138,9 +142,8 @@ sys_vmlookup(void)
     }
 
     uint64 pa_page = PTE2PA(*pte);
-    uint64 pa = walkaddr(pagetable, va);
     uint64 offset = va & (PGSIZE - 1);
-    uint64 full_pa = pa + offset;
+    uint64 full_pa = pa_page + offset;
 
     printf("VA     : 0x%lx\n", va);
     printf("PTE          : 0x%lx\n", *pte);

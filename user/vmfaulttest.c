@@ -6,7 +6,7 @@
 int
 main(void)
 {
-  char *p;
+  volatile char *p;
 
   printf("===OUC===c2: vmfault test ===\n");
 
@@ -76,7 +76,7 @@ main(void)
 
   printf("    PASS\n");
 
-    // Test 4: invalid page fault
+  // Test 4: invalid page fault
   printf("[4] invalid page fault...\n");
 
   int pid = fork();
@@ -87,7 +87,7 @@ main(void)
   }
 
   if(pid == 0){
-    char *q;
+    volatile char *q;
 
     // Allocate one lazy page.
     q = sbrklazy(PGSIZE);
@@ -107,13 +107,43 @@ main(void)
   }
 
   int status;
-  wait(&status);
+  if(wait(&status) != pid){
+    printf("    FAIL: wait\n");
+    exit(1);
+  }
 
-  if(status == 0){
+  // xv6 uses -1 for a process killed by the kernel.
+  if(status != -1){
     printf("    FAIL: invalid access was not killed\n");
     exit(1);
   }
 
+  printf("    PASS\n");
+
+  // Test 5: a load fault should allocate a zero-filled page.
+  printf("[5] read fault and zero initialization...\n");
+  p = sbrklazy(PGSIZE);
+  if(p == SBRK_ERROR || p[0] != 0 || p[PGSIZE - 1] != 0){
+    printf("    FAIL: read fault or zero initialization\n");
+    exit(1);
+  }
+  printf("    PASS\n");
+
+  // Test 6: copyout must also populate an untouched lazy page.
+  printf("[6] kernel copy to lazy memory...\n");
+  int fds[2];
+  if(pipe(fds) < 0){
+    printf("    FAIL: pipe\n");
+    exit(1);
+  }
+  p = sbrklazy(PGSIZE);
+  if(p == SBRK_ERROR || write(fds[1], "Z", 1) != 1 ||
+     read(fds[0], (void *)p, 1) != 1 || p[0] != 'Z'){
+    printf("    FAIL: kernel copy\n");
+    exit(1);
+  }
+  close(fds[0]);
+  close(fds[1]);
   printf("    PASS\n");
 
   printf("=== c2 vmfault test finished ===\n");

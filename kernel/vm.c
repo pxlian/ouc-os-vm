@@ -352,7 +352,7 @@ copyout(pagetable_t pagetable, uint64 dstva, char *src, uint64 len)
   
     pa0 = walkaddr(pagetable, va0);
     if(pa0 == 0) {
-      if((pa0 = vmfault(pagetable, va0, 0)) == 0) {
+      if((pa0 = vmfault(pagetable, dstva, 0)) == 0) {
         return -1;
       }
     }
@@ -382,11 +382,16 @@ copyin(pagetable_t pagetable, char *dst, uint64 srcva, uint64 len)
 {
   uint64 n, va0, pa0;
 
+  // The shared PID page is readable by user code, but is reserved
+  // outside the ordinary buffers accepted by system calls.
+  if(len > 0 && (srcva >= USYSCALL || len > USYSCALL - srcva))
+    return -1;
+
   while(len > 0){
     va0 = PGROUNDDOWN(srcva);
     pa0 = walkaddr(pagetable, va0);
     if(pa0 == 0) {
-      if((pa0 = vmfault(pagetable, va0, 0)) == 0) {
+      if((pa0 = vmfault(pagetable, srcva, 1)) == 0) {
         return -1;
       }
     }
@@ -453,7 +458,26 @@ uint64
 vmfault(pagetable_t pagetable, uint64 va, int read)
 {
   // TODO(C2): implement lazy allocation on page fault.
-  return 0;
+  struct proc *p = myproc();
+  char *mem;
+
+  // Only the current process's reserved address space can be populated.
+  if(p == 0 || pagetable != p->pagetable || va >= p->sz || va >= MAXVA)
+    return 0;
+  va = PGROUNDDOWN(va);
+  // A valid PTE means a protection fault, not a missing heap page.
+  if(ismapped(pagetable, va))
+    return 0;
+
+  if((mem = kalloc()) == 0)
+    return 0;
+  memset(mem, 0, PGSIZE);
+  if(mappages(pagetable, va, PGSIZE, (uint64)mem,
+              PTE_R | PTE_W | PTE_U) < 0){
+    kfree(mem);
+    return 0;
+  }
+  return (uint64)mem;
 }
 
 int
